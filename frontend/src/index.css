@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Space Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #F4F4F5;
+  --surface: #FAFAFA;
+  --surface-raised: #E9E9EC;
+  --surface-tile: #FBFBFB;
+  --surface-tile-hover: #F1F2F5;
+  --border: rgba(24, 24, 27, 0.10);
+  --border-strong: rgba(24, 24, 27, 0.22);
+  --text-primary: #18181B;
+  --text-secondary: #52525B;
+  --text-muted: #6E6E77;
+  --ink-primary-bg: #18181B;
+  --ink-primary-fg: #FAFAFA;
+  --player-ink: #2563EB;
+  --player-tint: rgba(37, 99, 235, 0.10);
+  --player-border: rgba(37, 99, 235, 0.42);
+  --ai-ink: #EA580C;
+  --ai-tint: rgba(234, 88, 12, 0.10);
+  --ai-border: rgba(234, 88, 12, 0.42);
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #111113;
+  --surface: #18181B;
+  --surface-raised: #1E1E22;
+  --surface-tile: #25252B;
+  --surface-tile-hover: #2D2D34;
+  --border: rgba(244, 244, 245, 0.11);
+  --border-strong: rgba(244, 244, 245, 0.24);
+  --text-primary: #F4F4F5;
+  --text-secondary: #A1A1AA;
+  --text-muted: #91919B;
+  --ink-primary-bg: #F4F4F5;
+  --ink-primary-fg: #18181B;
+  --player-ink: #60A5FA;
+  --player-tint: rgba(96, 165, 250, 0.16);
+  --player-border: rgba(96, 165, 250, 0.50);
+  --ai-ink: #FB923C;
+  --ai-tint: rgba(251, 146, 60, 0.16);
+  --ai-border: rgba(251, 146, 60, 0.50);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background-color: var(--bg);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes mark-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes stage-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-mark-in {
+  animation: mark-enter 160ms var(--ease-out-expo) both;
+}
+
+.animate-stage-in {
+  animation: stage-enter 320ms var(--ease-out-expo) both;
+}
+
+.segment-indicator {
+  --transition-duration: 180ms;
+  --transition-timing-function: var(--ease-out-expo);
+  left: var(--left);
+  top: var(--top);
+  width: var(--width);
+  height: var(--height);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-mark-in,
+  .animate-stage-in {
+    animation: none;
+  }
+
+  .segment-indicator {
+    --transition-duration: 0ms;
+  }
+}
