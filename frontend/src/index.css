@@ -23,6 +23,7 @@
   --player-tint: rgba(37, 99, 235, 0.10);
   --player-border: rgba(37, 99, 235, 0.42);
   --ai-ink: #EA580C;
+  --ai-ink-text: #C2410C;
   --ai-tint: rgba(234, 88, 12, 0.10);
   --ai-border: rgba(234, 88, 12, 0.42);
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
@@ -46,6 +47,7 @@
   --player-tint: rgba(96, 165, 250, 0.16);
   --player-border: rgba(96, 165, 250, 0.50);
   --ai-ink: #FB923C;
+  --ai-ink-text: #FB923C;
   --ai-tint: rgba(251, 146, 60, 0.16);
   --ai-border: rgba(251, 146, 60, 0.50);
 }

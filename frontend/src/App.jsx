@@ -52,7 +52,7 @@ const DRAW_OUTCOME = { winner: null, line: null };
 const SCORE_COLUMNS = [
   { key: 'player', label: 'Kamu', mark: 'X', tone: 'text-(--player-ink)' },
   { key: 'draw', label: 'Seri', mark: null, tone: 'text-(--text-muted)' },
-  { key: 'ai', label: 'AI', mark: 'O', tone: 'text-(--ai-ink)' },
+  { key: 'ai', label: 'AI', mark: 'O', tone: 'text-(--ai-ink-text)' },
 ];
 
 const getInitialTheme = () =>
@@ -75,19 +75,42 @@ export default function App() {
 
   const activeMode = MODES.find((item) => item.value === mode) ?? MODES[1];
   const smartChance = mode === 'adaptive' ? adaptiveLevel : activeMode.smartChance;
-  const intelligencePercent = Math.round(smartChance * 100);
+  const effectiveSmartChance = loadFailed ? 0 : smartChance;
+  const intelligencePercent = Math.round(effectiveSmartChance * 100);
   const roundOver = outcome !== null;
   const aiThinking = !isLoading && !roundOver && turn === 'O';
   const moveCount = board.filter((cell) => cell !== null).length;
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = (event) => {
+      try {
+        if (localStorage.getItem('ttt-theme')) return;
+      } catch {
+        // Ignore storage errors in restricted contexts.
+      }
+      setTheme(event.matches ? 'dark' : 'light');
+    };
+
+    media.addEventListener('change', handleChange);
+    return () => media.removeEventListener('change', handleChange);
+  }, []);
+
+  const toggleTheme = () => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(nextTheme);
     try {
-      localStorage.setItem('ttt-theme', theme);
+      localStorage.setItem('ttt-theme', nextTheme);
     } catch {
       // Ignore storage errors in restricted contexts.
     }
-  }, [theme]);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -99,6 +122,12 @@ export default function App() {
       })
       .then((data) => {
         if (cancelled) return;
+        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+          setQTable(null);
+          setLoadFailed(true);
+          setIsLoading(false);
+          return;
+        }
         setQTable(data);
         setIsLoading(false);
       })
@@ -129,11 +158,11 @@ export default function App() {
         draw: previous.draw + (result === 'draw' ? 1 : 0),
         ai: previous.ai + (result === 'ai' ? 1 : 0),
       }));
-      if (mode === 'adaptive') {
+      if (mode === 'adaptive' && !loadFailed) {
         setAdaptiveLevel((level) => calculateNextDifficulty(level, result));
       }
     },
-    [mode],
+    [mode, loadFailed],
   );
 
   const playMove = useCallback(
@@ -163,11 +192,11 @@ export default function App() {
     if (!aiThinking) return undefined;
 
     const timer = setTimeout(() => {
-      playMove(getAIMove(board, qTable, smartChance), 'O');
+      playMove(getAIMove(board, qTable, effectiveSmartChance), 'O');
     }, AI_DELAY_MS);
 
     return () => clearTimeout(timer);
-  }, [aiThinking, board, playMove, qTable, smartChance]);
+  }, [aiThinking, board, playMove, qTable, effectiveSmartChance]);
 
   const handleModeChange = ({ value }) => {
     if (!value || value === mode) return;
@@ -228,9 +257,9 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Ubah ke mode terang' : 'Ubah ke mode gelap'}
-              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-(--border) bg-(--surface) text-(--text-secondary) transition-[background-color,color,transform] duration-150 hover:bg-(--surface-raised) hover:text-(--text-primary) active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--player-ink)"
+              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-(--border) bg-(--surface) text-(--text-secondary) transition-[background-color,color,transform] duration-150 hover:bg-(--surface-raised) hover:text-(--text-primary) active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--player-ink)"
             >
               {theme === 'dark' ? (
                 <Sun weight="regular" size={16} aria-hidden="true" />
@@ -287,7 +316,7 @@ export default function App() {
                         disabled={!playable}
                         aria-label={`Baris ${row} kolom ${col}${cell ? `, ${cell}` : ', kosong'}`}
                         className={[
-                          'group relative grid aspect-square place-items-center rounded-lg border transition-[background-color,border-color,opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--player-ink)',
+                          'group relative grid aspect-square place-items-center rounded-lg border transition-[background-color,border-color,opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--player-ink)',
                           cellSurface,
                           isDimmed ? (outcome?.line ? 'opacity-40' : 'opacity-75') : '',
                           playable
@@ -315,7 +344,7 @@ export default function App() {
                           <X
                             weight="bold"
                             size={44}
-                            className="text-(--player-ink) opacity-0 transition-opacity duration-150 group-hover:opacity-20"
+                            className="text-(--player-ink) opacity-0 transition-opacity duration-150 motion-reduce:transition-none group-hover:opacity-20"
                             aria-hidden="true"
                           />
                         )}
@@ -335,26 +364,24 @@ export default function App() {
 
             <aside className="flex flex-col gap-5" aria-label="Pengaturan dan skor">
               <div>
-                <p className="mb-2 text-xs font-medium text-(--text-secondary)">
-                  Tingkat kesulitan
-                </p>
-                <SegmentGroup.Root
-                  value={mode}
-                  onValueChange={handleModeChange}
-                  className="relative grid grid-cols-2 gap-1 rounded-xl border border-(--border) bg-(--surface-raised) p-1"
-                >
-                  <SegmentGroup.Indicator className="segment-indicator rounded-lg border border-(--border) bg-(--surface-tile) shadow-[0_1px_2px_rgba(0,0,0,0.06)]" />
-                  {MODES.map(({ value, label, Icon }) => (
-                    <SegmentGroup.Item
-                      key={value}
-                      value={value}
-                      className="relative z-10 flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-(--text-secondary) transition-colors duration-150 hover:text-(--text-primary) data-[state=checked]:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--player-ink)"
-                    >
-                      <SegmentGroup.ItemHiddenInput />
-                      <Icon weight="regular" size={16} aria-hidden="true" />
-                      <SegmentGroup.ItemText>{label}</SegmentGroup.ItemText>
-                    </SegmentGroup.Item>
-                  ))}
+                <SegmentGroup.Root value={mode} onValueChange={handleModeChange}>
+                  <SegmentGroup.Label className="mb-2 block text-xs font-medium text-(--text-secondary)">
+                    Tingkat kesulitan
+                  </SegmentGroup.Label>
+                  <div className="relative grid grid-cols-2 gap-1 rounded-xl border border-(--border) bg-(--surface-raised) p-1">
+                    <SegmentGroup.Indicator className="segment-indicator rounded-lg border border-(--border) bg-(--surface-tile) shadow-[0_1px_2px_rgba(0,0,0,0.06)]" />
+                    {MODES.map(({ value, label, Icon }) => (
+                      <SegmentGroup.Item
+                        key={value}
+                        value={value}
+                        className="relative z-10 flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-(--text-secondary) transition-colors duration-150 motion-reduce:transition-none hover:text-(--text-primary) data-[state=checked]:text-(--text-primary) data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-(--player-ink) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--player-ink)"
+                      >
+                        <SegmentGroup.ItemHiddenInput />
+                        <Icon weight="regular" size={16} aria-hidden="true" />
+                        <SegmentGroup.ItemText>{label}</SegmentGroup.ItemText>
+                      </SegmentGroup.Item>
+                    ))}
+                  </div>
                 </SegmentGroup.Root>
                 <p className="mt-2.5 text-[13px] leading-relaxed text-(--text-secondary)">
                   {activeMode.note}
@@ -363,7 +390,10 @@ export default function App() {
 
               <div className="border-t border-(--border) pt-5">
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-xs font-medium text-(--text-secondary)">
+                  <span
+                    id="ai-intelligence-label"
+                    className="text-xs font-medium text-(--text-secondary)"
+                  >
                     Kecerdasan AI
                   </span>
                   <span className="font-mono text-sm font-medium tabular-nums text-(--text-primary)">
@@ -372,8 +402,10 @@ export default function App() {
                 </div>
 
                 <Progress.Root value={intelligencePercent} min={0} max={100} className="mt-2.5">
-                  <Progress.Label className="sr-only">Tingkat kecerdasan AI</Progress.Label>
-                  <Progress.Track className="h-2 w-full overflow-hidden rounded-sm bg-(--surface-raised)">
+                  <Progress.Track
+                    aria-labelledby="ai-intelligence-label"
+                    className="h-2 w-full overflow-hidden rounded-sm bg-(--surface-raised)"
+                  >
                     <Progress.Range className="sr-only" />
                     <div
                       className="h-full w-full origin-left rounded-sm bg-(--ink-primary-bg) transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
@@ -383,9 +415,11 @@ export default function App() {
                 </Progress.Root>
 
                 <p className="mt-2 text-xs text-(--text-muted)">
-                  {mode === 'adaptive'
-                    ? 'Menyesuaikan otomatis setelah tiap hasil ronde.'
-                    : 'Rasio pilihan Q-Table tetap untuk mode ini.'}
+                  {loadFailed
+                    ? 'Tabel Q gagal dimuat, AI melangkah acak.'
+                    : mode === 'adaptive'
+                      ? 'Menyesuaikan otomatis setelah tiap hasil ronde.'
+                      : 'Rasio pilihan Q-Table tetap untuk mode ini.'}
                 </p>
               </div>
 
@@ -416,7 +450,7 @@ export default function App() {
                   onClick={resetRound}
                   disabled={!canReset}
                   className={[
-                    'flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-[10px] px-4 text-sm font-medium transition-[background-color,border-color,opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--player-ink)',
+                    'flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-[10px] px-4 text-sm font-medium transition-[background-color,border-color,opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--player-ink)',
                     roundOver
                       ? 'cursor-pointer bg-(--ink-primary-bg) text-(--ink-primary-fg) hover:opacity-90 active:scale-[0.98]'
                       : canReset

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import random
 import sys
@@ -152,8 +153,10 @@ def consolidate(
     (1 - alpha) per sweep instead of by a fixed schedule of unknown length.
     Sweeps stop once no value changes by more than `tolerance`, which is what
     removes the bias that a fixed sweep budget leaves in rarely visited lines.
-    Positions that already ended the game are skipped: their Q values would be
-    unreachable from play and only ever pollute the export.
+    Terminal positions (win or full board) are skipped during consolidation so
+    their rows remain `[0.0] * 9`; `export()` still writes all 5,478 reachable
+    states (including the 958 zero-valued terminal states), and `verify()`
+    validates the full set.
     """
     live = [s for s in order if find_winner(s) is None and EMPTY in s]
     delta = 0.0
@@ -291,13 +294,18 @@ def verify(table: dict[str, list[float]]) -> int:
         if len(row) != 9:
             schema_errors.append(f"{state!r} has {len(row)} values")
             continue
+        is_terminal = find_winner(state) is not None or EMPTY not in state
         for i, value in enumerate(row):
-            if not isinstance(value, (int, float)):
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
                 schema_errors.append(f"{state!r}[{i}] is not a number")
+            elif not math.isfinite(value):
+                schema_errors.append(f"{state!r}[{i}] = {value} is not finite")
             elif not -1.0 <= float(value) <= 1.0:
                 schema_errors.append(f"{state!r}[{i}] = {value} out of [-1, 1]")
             elif state[i] != EMPTY and float(value) != 0.0:
                 schema_errors.append(f"{state!r}[{i}] occupied but {value}")
+            elif is_terminal and float(value) != 0.0:
+                schema_errors.append(f"{state!r}[{i}] terminal but {value}")
     for state in keys - expected:
         schema_errors.append(f"unreachable state {state!r} exported")
 
@@ -306,7 +314,7 @@ def verify(table: dict[str, list[float]]) -> int:
         for problem in schema_errors[:10]:
             print(f"         {problem}")
         return 1
-    print(f"[verify] schema OK: {len(table)} states, 9 floats each, 0.0 in occupied cells")
+    print(f"[verify] schema OK: {len(table)} states, 9 floats each, 0.0 in occupied cells and terminal states")
 
     checked = 0
     missed_wins: list[tuple[str, list[int], dict[int, int]]] = []

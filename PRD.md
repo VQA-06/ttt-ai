@@ -45,7 +45,7 @@ Pemain dapat memilih mode kesulitan kapan saja menggunakan kontrol pemilih mode:
 
 ## 4. Penanganan Kondisi Khusus (Edge Cases)
 
-* **File `ai_core.json` Belum Siap / Gagal Dimuat:** Saat memuat, papan menampilkan petak *skeleton* statis dengan status `Menyiapkan tabel Q` (tanpa *spinner* berputar). Jika *fetch* gagal, aplikasi menampilkan peringatan *inline* (`role="alert"`) dan AI tetap bermain dengan *fallback* langkah acak.
+* **File `ai_core.json` Belum Siap / Gagal Dimuat:** Saat memuat, papan menampilkan petak *skeleton* statis dengan status `Menyiapkan tabel Q` (tanpa *spinner* berputar). Jika *fetch* gagal atau payload tidak valid, aplikasi menampilkan peringatan *inline* (`role="alert"`), meter kecerdasan AI menampilkan `0%` dengan keterangan `Tabel Q gagal dimuat, AI melangkah acak.`, nilai `adaptiveLevel` tertahan agar tidak berubah setelah ronde selesai, dan AI tetap bermain dengan *fallback* langkah acak.
 * **Klik Ganda / Klik Saat Giliran AI:** Input papan dikunci (`disabled`) saat proses muat awal, saat giliran AI berlangsung, atau saat ronde sudah berakhir.
 * **Tombol Reset Saat Papan Kosong:** Tombol **Main lagi** dinonaktifkan ketika papan masih kosong di awal ronde agar tidak memicu aksi kosong, tampil sebagai tombol sekunder saat ronde berjalan, dan berubah menjadi tombol utama kontras tinggi setelah ronde berakhir.
 * **Ganti Mode di Tengah Permainan:** Jika pemain mengganti mode kesulitan saat papan sudah terisi sebagian, papan langsung di-reset ke kondisi kosong (skor sesi tetap dipertahankan).
@@ -54,17 +54,18 @@ Pemain dapat memilih mode kesulitan kapan saja menggunakan kontrol pemilih mode:
 ## 5. Panduan Desain Visual (UI/UX)
 
 * **Estetika & Tata Letak:** *Tactile Tabletop Instrument*. Pada desktop (`md:` ke atas), tata letak menggunakan grid asimetris dua kolom (papan 3x3 sebagai fokus utama di kiri, panel kesulitan, kecerdasan AI, skor sesi, dan aksi di kanan) yang runtuh menjadi satu kolom rapi pada layar mobile. Header tunggal memuat ikon grid 3x3, judul, ringkasan model, dan tombol pengubah tema.
-* **Tema Dual-Mode (Terang & Gelap):** Mengikuti preferensi sistem (`prefers-color-scheme`) secara otomatis dan dapat diubah manual melalui header (`localStorage`). Menggunakan ramp netral grafit tanpa `#000000` atau `#ffffff` murni:
-  * **Mode Terang:** Latar `#F4F4F5`, permukaan `#FAFAFA`, petak papan `#FBFBFB`, tinta utama `#18181B`, biru kobalt `#2563EB` (**X**), oranye vermilion `#EA580C` (**O**).
-  * **Mode Gelap:** Latar `#111113`, permukaan `#18181B`, petak papan `#25252B`, tinta utama `#F4F4F5`, biru `#60A5FA` (**X**), oranye `#FB923C` (**O**).
+* **Tema Dual-Mode (Terang & Gelap):** Mengikuti preferensi sistem (`prefers-color-scheme`) secara otomatis melalui listener `change` selama pengguna belum memilih tema secara manual. Nilai `localStorage` (`ttt-theme`) hanya ditulis saat tombol pengubah tema di header diklik manual. Menggunakan ramp netral grafit tanpa `#000000` atau `#ffffff` murni:
+  * **Mode Terang:** Latar `#F4F4F5`, permukaan `#FAFAFA`, petak papan `#FBFBFB`, tinta utama `#18181B`, biru kobalt `#2563EB` (**X**), oranye vermilion `#EA580C` untuk bidak **O** (`--ai-ink`), dan `#C2410C` untuk label teks kecil **O** (`--ai-ink-text`) agar memenuhi kontras WCAG AA.
+  * **Mode Gelap:** Latar `#111113`, permukaan `#18181B`, petak papan `#25252B`, tinta utama `#F4F4F5`, biru `#60A5FA` (**X**), oranye `#FB923C` untuk bidak dan teks **O** (`--ai-ink` dan `--ai-ink-text`).
   * Batas elemen menggunakan *hairline border* transparan (`--border`) tanpa bayangan keras berlebihan.
-* **Tipografi & Geometri:** Menggunakan font *self-hosted* **Space Grotesk Variable** untuk teks antarmuka dan **JetBrains Mono Variable** (`tabular-nums`) untuk angka skor, penghitung langkah, dan persentase. Seluruh teks menggunakan *sentence case* (bobot `400`–`600`) tanpa label kapital berjarak lebar, tanpa tanda seru, dan tanpa *em-dash* (`—`). Radius sudut mengikuti aturan bersarang (bingkai papan `20px` dengan padding `12px` menghasilkan sel `8px` / `rounded-lg`; pemilih mode `12px` dengan padding `4px` menghasilkan item `8px`).
-* **Gerak & Aksesibilitas:** Kemunculan bidak (`mark-enter`), pergeseran indikator mode, dan bar kecerdasan (`scaleX`) memakai kurva `cubic-bezier(0.22, 1, 0.36, 1)` dan otomatis nonaktif saat `prefers-reduced-motion: reduce`. Seluruh kontrol memiliki fokus keyboard `focus-visible` dan label aksesibilitas baris/kolom per petak.
+* **Tipografi & Geometri:** Menggunakan font *self-hosted* **Space Grotesk Variable** untuk teks antarmuka dan **JetBrains Mono Variable** (`tabular-nums`) untuk angka skor, penghitung langkah, dan persentase. Seluruh teks menggunakan *sentence case* (bobot `400`-`600`) tanpa label kapital berjarak lebar, tanpa tanda seru, dan tanpa tanda pisah panjang (em-dash). Radius sudut mengikuti aturan bersarang (bingkai papan `20px` dengan padding `12px` menghasilkan sel `8px` / `rounded-lg`; pemilih mode `12px` dengan padding `4px` menghasilkan item `8px`).
+* **Gerak & Aksesibilitas:** Kemunculan bidak (`mark-enter`), pergeseran indikator mode, dan bar kecerdasan (`scaleX`) memakai kurva `cubic-bezier(0.22, 1, 0.36, 1)` dan otomatis nonaktif saat `prefers-reduced-motion: reduce` (termasuk `motion-reduce:` pada tombol dan petak papan). Pemilih mode memakai `SegmentGroup.Label`, bar progres menautkan `aria-labelledby` pada `Progress.Track`, kontrol memakai indikator fokus keyboard (`focus-visible`, `data-focus-visible`, dan `has-focus-visible`), serta setiap petak memiliki label aksesibilitas baris/kolom.
 
 ## 6. Kriteria Kelulusan (Acceptance Criteria)
 
-* [ ] `train.py` menghasilkan dan memverifikasi `ai_core.json` tanpa perbedaan terhadap negamax eksak.
-* [ ] Pemilih 4 mode kesulitan menggunakan komponen `SegmentGroup` dari Ark UI dalam grid 2x2 dengan indikator bergeser presisi di mode terang maupun gelap.
-* [ ] Bar tingkat kepintaran AI menggunakan komponen `Progress` dari Ark UI bergerak dinamis saat mode **Adaptif** dimainkan.
-* [ ] Seluruh ikon menggunakan `@phosphor-icons/react` (bukan Lucide/Heroicons) dengan stroke konsisten.
-* [ ] Mode terang, mode gelap, serta tata letak responsif desktop dan mobile (mulai 360px) berjalan bersih tanpa error konsol, serta `npm run lint` dan `npm run build` lulus tanpa peringatan.
+* [x] `train.py --verify` memvalidasi `ai_core.json` (5.478 state, tipe float finite, state terminal `0.0`) tanpa perbedaan terhadap negamax eksak.
+* [x] Pemilih 4 mode kesulitan menggunakan komponen `SegmentGroup` (dengan `SegmentGroup.Label`) dari Ark UI dalam grid 2x2.
+* [x] Bar tingkat kepintaran AI menggunakan komponen `Progress` (dengan `aria-labelledby`) dari Ark UI dan bergerak dinamis saat mode **Adaptif** dimainkan (teruji melalui 14 kasus uji unit `npm test` pada `aiLogic.test.js`).
+* [x] Seluruh ikon menggunakan `@phosphor-icons/react` (bukan Lucide/Heroicons) dengan stroke konsisten.
+* [x] Pemeriksaan statis dan build frontend (`npm test`, `npm run lint`, dan `npm run build`) lulus tanpa error maupun peringatan.
+* [ ] Verifikasi visual dan interaksi browser nyata untuk mode terang, mode gelap, serta tata letak responsif desktop dan mobile (mulai 360px) belum dijalankan secara otomatis.

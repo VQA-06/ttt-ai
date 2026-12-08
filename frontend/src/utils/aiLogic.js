@@ -25,15 +25,25 @@ export const emptyBoard = () => Array(9).fill(null);
 
 export const toStateKey = (board) => board.map((cell) => cell ?? '_').join('');
 
-/** Winning line for the board, or null while the round is still open. */
+/** Winning line(s) for the board, or null while the round is still open. */
 export function checkWinner(board) {
+  let winner = null;
+  const winningCells = new Set();
+
   for (const line of WIN_LINES) {
     const [a, b, c] = line;
     if (board[a] !== null && board[a] === board[b] && board[a] === board[c]) {
-      return { winner: board[a], line };
+      if (winner === null) winner = board[a];
+      if (board[a] === winner) {
+        winningCells.add(a);
+        winningCells.add(b);
+        winningCells.add(c);
+      }
     }
   }
-  return null;
+
+  if (winner === null) return null;
+  return { winner, line: [...winningCells] };
 }
 
 export function getLegalMoves(board) {
@@ -56,12 +66,13 @@ export function getAIMove(board, qTable, smartChance) {
   if (legal.length === 0) return -1;
 
   const values = qTable?.[toStateKey(board)];
-  if (!values || Math.random() >= smartChance) return pickRandom(legal);
+  if (!Array.isArray(values) || Math.random() >= smartChance) return pickRandom(legal);
 
   let bestValue = -Infinity;
   let bestMoves = [];
   for (const move of legal) {
-    const value = values[move] ?? 0;
+    const value = values[move];
+    if (!Number.isFinite(value)) continue;
     if (value > bestValue) {
       bestValue = value;
       bestMoves = [move];
@@ -69,6 +80,7 @@ export function getAIMove(board, qTable, smartChance) {
       bestMoves.push(move);
     }
   }
+  if (bestMoves.length === 0) return pickRandom(legal);
   return pickRandom(bestMoves);
 }
 
